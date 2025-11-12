@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot - AI Assistant</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 900px;
+            height: 90vh;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 20px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .chat-header h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ccc;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background: #4ade80;
+            box-shadow: 0 0 8px #4ade80;
+        }
+
+        .status-indicator.disconnected {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .clear-btn {
+            padding: 6px 12px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+
+        .clear-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: #f9fafb;
+        }
+
+        .message {
+            display: flex;
+            max-width: 75%;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+        }
+
+        .message.bot,
+        .message.error {
+            align-self: flex-start;
+        }
+
+        .message-content {
+            padding: 12px 16px;
+            border-radius: 12px;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .message.user .message-content {
+            background: #667eea;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e5e7eb;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.error .message-content {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .context {
+            display: block;
+            margin-top: 8px;
+            font-size: 11px;
+            opacity: 0.7;
+            font-style: italic;
+        }
+
+        .tokens-info {
+            margin-top: 10px;
+            padding: 8px;
+            background: #f3f4f6;
+            border-radius: 6px;
+            font-size: 11px;
+            color: #4b5563;
+        }
+
+        .token-details {
+            margin-left: 8px;
+            opacity: 0.7;
+        }
+
+        .typing {
+            align-self: flex-start;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            border-bottom-left-radius: 4px;
+        }
+
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #9ca3af;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+                opacity: 0.7;
+            }
+            30% {
+                transform: translateY(-10px);
+                opacity: 1;
+            }
+        }
+
+        .chat-footer {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .tokens-summary {
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #6b7280;
+            text-align: center;
+        }
+
+        .tokens-summary strong {
+            color: #667eea;
+        }
+
+        .chat-input-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .chat-input:focus {
+            border-color: #667eea;
+        }
+
+        .chat-input:disabled {
+            background: #f3f4f6;
+            cursor: not-allowed;
+        }
+
+        .send-button {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background: #5568d3;
+        }
+
+        .send-button:disabled {
+            background: #d1d5db;
+            cursor: not-allowed;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>🤖 AI Chatbot</h1>
+            <div class="header-actions">
+                <div class="connection-status">
+                    <span class="status-indicator disconnected" id="statusIndicator"></span>
+                    <span id="statusText">Connecting...</span>
+                </div>
+                <button class="clear-btn" id="clearBtn">Clear History</button>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="messagesContainer">
+            <!-- Messages will be added here -->
+        </div>
+
+        <div class="chat-footer">
+            <div class="tokens-summary">
+                Total tokens used: <strong id="totalTokens">0</strong>
+            </div>
+            <form id="chatForm" class="chat-input-form">
+                <input
+                    type="text"
+                    id="messageInput"
+                    class="chat-input"
+                    placeholder="Type your message here..."
+                    disabled
+                    autocomplete="off"
+                />
+                <button type="submit" id="sendButton" class="send-button" disabled>
+                    Send
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const chatForm = document.getElementById('chatForm');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const totalTokensElement = document.getElementById('totalTokens');
+        const clearBtn = document.getElementById('clearBtn');
+
+        let totalTokens = 0;
+        let isTyping = false;
+
+        // Connection events
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            statusIndicator.className = 'status-indicator connected';
+            statusText.textContent = 'Connected';
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            statusIndicator.className = 'status-indicator disconnected';
+            statusText.textContent = 'Disconnected';
+            messageInput.disabled = true;
+            sendButton.disabled = true;
+        });
+
+        // Load conversation history
+        socket.on('history', (history) => {
+            messagesContainer.innerHTML = '';
+            history.forEach((msg, index) => {
+                if (msg.role === 'user') {
+                    addMessage('user', msg.content);
+                } else if (msg.role === 'assistant') {
+                    addMessage('bot', msg.content);
+                }
+            });
+            scrollToBottom();
+        });
+
+        // Message events
+        socket.on('response', (data) => {
+            isTyping = false;
+            addMessage('bot', data.response, data.context, data.tokens);
+            if (data.tokens) {
+                totalTokens += data.tokens.total_tokens;
+                totalTokensElement.textContent = totalTokens;
+            }
+        });
+
+        socket.on('typing', (typing) => {
+            isTyping = typing;
+            if (typing) {
+                showTypingIndicator();
+            } else {
+                removeTypingIndicator();
+            }
+        });
+
+        socket.on('error', (error) => {
+            isTyping = false;
+            removeTypingIndicator();
+            addMessage('error', error.error || 'An error occurred');
+        });
+
+        socket.on('history_cleared', () => {
+            messagesContainer.innerHTML = '';
+            totalTokens = 0;
+            totalTokensElement.textContent = '0';
+        });
+
+        // Form submission
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const message = messageInput.value.trim();
+            if (message && !isTyping) {
+                addMessage('user', message);
+                socket.emit('message', { message });
+                messageInput.value = '';
+            }
+        });
+
+        // Clear history
+        clearBtn.addEventListener('click', () => {
+            if (confirm('Clear conversation history?')) {
+                socket.emit('clear_history');
+            }
+        });
+
+        function addMessage(type, text, context = null, tokens = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            let content = `<div class="message-content"><p>${escapeHtml(text)}</p>`;
+            
+            if (context) {
+                content += `<small class="context">Context: ${escapeHtml(context)}</small>`;
+            }
+            
+            if (tokens) {
+                content += `<div class="tokens-info">
+                    <strong>📊 Tokens:</strong> ${tokens.total_tokens} 
+                    <span class="token-details">
+                        (Prompt: ${tokens.prompt_tokens}, Completion: ${tokens.completion_tokens})
+                    </span>
+                </div>`;
+            }
+            
+            content += '</div>';
+            messageDiv.innerHTML = content;
+            
+            removeTypingIndicator();
+            messagesContainer.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            if (document.querySelector('.typing-indicator')) return;
+            
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message typing';
+            typingDiv.innerHTML = `
+                <div class="typing-indicator">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            `;
+            messagesContainer.appendChild(typingDiv);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const typing = document.querySelector('.typing-indicator');
+            if (typing) {
+                typing.closest('.message').remove();
+            }
+        }
+
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
+

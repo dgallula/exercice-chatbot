@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Test Interface</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+        .input-group {
+            margin: 20px 0;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .response {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #007bff;
+        }
+        .error {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+        .tokens-info {
+            margin-top: 10px;
+            padding: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #495057;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Chatbot Test Interface</h1>
+        <p>Send a message to the chatbot:</p>
+        
+        <div class="input-group">
+            <input type="text" id="messageInput" placeholder="Type your message here..." 
+                   onkeypress="if(event.key === 'Enter') sendMessage()">
+        </div>
+        
+        <button onclick="sendMessage()">Send</button>
+        
+        <div id="response" style="display: none;"></div>
+    </div>
+
+    <script>
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            const responseDiv = document.getElementById('response');
+            
+            if (!message) {
+                alert('Please enter a message');
+                return;
+            }
+            
+            responseDiv.style.display = 'block';
+            responseDiv.className = 'response loading';
+            responseDiv.innerHTML = 'Sending...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.className = 'response';
+                    let tokensInfo = '';
+                    if (data.tokens) {
+                        tokensInfo = `<div class="tokens-info">
+                            <strong>📊 Token Usage:</strong><br>
+                            Total: <strong>${data.tokens.total_tokens}</strong> | 
+                            Prompt: ${data.tokens.prompt_tokens} | 
+                            Completion: ${data.tokens.completion_tokens}
+                        </div>`;
+                    }
+                    responseDiv.innerHTML = `
+                        <strong>Response:</strong><br>
+                        ${data.response}<br><br>
+                        <small><strong>Context:</strong> ${data.context}</small>
+                        ${tokensInfo}
+                    `;
+                } else {
+                    responseDiv.className = 'response error';
+                    responseDiv.innerHTML = `<strong>Error:</strong> ${data.error || 'An error occurred'}`;
+                }
+            } catch (error) {
+                responseDiv.className = 'response error';
+                responseDiv.innerHTML = `<strong>Connection error:</strong> ${error.message}<br>
+                    <small>Make sure the server is running (npm start)</small>`;
+            }
+            
+            input.value = '';
+        }
+    </script>
+</body>
+</html>
+
