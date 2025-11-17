@@ -3,12 +3,31 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 import OpenAI from "openai";
 import dotenv from "dotenv";
+import logger from './utils/logger.js';
+import { createUserProfile, getUserProfile, updateUserProfile, deleteUserProfile } from './controllers/userProfileController.js';
 
 dotenv.config();
 
 const app = express();
+
+// Middleware
+app.use(express.json());
+app.use(express.static('public'));
+
+// User Profile routes (after app initialization)
+app.post('/profile', createUserProfile);
+app.get('/profile/:id', getUserProfile);
+app.put('/profile/:id', updateUserProfile);
+app.delete('/profile/:id', deleteUserProfile);
+
 const httpServer = createServer(app);
-const io = new Server(httpServer);
+const io = new Server(httpServer, {
+  cors: {
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST"],
+    credentials: true
+  }
+});
 
 const port = process.env.PORT || 3000;
 
@@ -128,7 +147,7 @@ app.post("/chat", async (req, res) => {
 
     res.json(parsedResponse);
   } catch (error) {
-    console.error("Error in /chat endpoint:", error);
+    logger.error("Error in /chat endpoint:", error);
     res.status(500).json({ 
       error: "An error occurred while processing your request",
       details: error.message 
@@ -234,7 +253,7 @@ io.on("connection", (socket) => {
       // Send response
       socket.emit("response", parsedResponse);
     } catch (error) {
-      console.error("Error in socket message handler:", error);
+      logger.error("Error in socket message handler:", error);
       socket.emit("typing", false);
       socket.emit("error", { 
         error: "An error occurred while processing your request",
@@ -262,10 +281,16 @@ httpServer.listen(port, () => {
   console.log(`🔌 Socket.io ready for connections`);
   
   if (!process.env.OPENAI_API_KEY) {
-    console.warn('⚠️  WARNING: OPENAI_API_KEY is not set in .env file');
-    console.warn('   Create a .env file with: OPENAI_API_KEY=your_key_here');
+    logger.warn('⚠️  WARNING: OPENAI_API_KEY is not set in .env file');
+    logger.warn('   Create a .env file with: OPENAI_API_KEY=your_key_here');
   } else {
-    console.log('✅ OpenAI API key configured');
+    logger.info('✅ OpenAI API key configured');
   }
+});
+
+// Express error-handling middleware (last middleware)
+app.use((err, req, res, next) => {
+  logger.error('Unhandled error caught by middleware:', err);
+  res.status(500).json({ error: 'Internal server error', details: err.message });
 });
 
