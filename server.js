@@ -1,10 +1,12 @@
-import express from "express";
-import { createServer } from "http";
-import { Server } from "socket.io";
-import OpenAI from "openai";
-import dotenv from "dotenv";
+import express from 'express';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
+import OpenAI from 'openai';
+import dotenv from 'dotenv';
 import logger from './utils/logger.js';
-import { createUserProfile, getUserProfile, updateUserProfile, deleteUserProfile } from './controllers/userProfileController.js';
+import {
+  createUserProfile, getUserProfile, updateUserProfile, deleteUserProfile,
+} from './controllers/userProfileController.js';
 
 dotenv.config();
 
@@ -23,10 +25,10 @@ app.delete('/profile/:id', deleteUserProfile);
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: "http://localhost:5173",
-    methods: ["GET", "POST"],
-    credentials: true
-  }
+    origin: 'http://localhost:5173',
+    methods: ['GET', 'POST'],
+    credentials: true,
+  },
 });
 
 const port = process.env.PORT || 3000;
@@ -39,8 +41,8 @@ app.use(express.static('public'));
 const conversationHistory = new Map();
 
 // Initialize OpenAI client
-const client = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY 
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
 });
 
 // System prompt for the AI assistant
@@ -63,18 +65,18 @@ CRITICAL: You MUST respond ONLY with valid JSON in this exact format:
 Do not include any text, explanations, or markdown outside the JSON structure. Only return the JSON object.`;
 
 // GET /chat - Show usage instructions
-app.get("/chat", (req, res) => {
+app.get('/chat', (req, res) => {
   res.json({
-    message: "This endpoint requires a POST request, not GET",
+    message: 'This endpoint requires a POST request, not GET',
     usage: {
-      method: "POST",
-      url: "/chat",
+      method: 'POST',
+      url: '/chat',
       headers: {
-        "Content-Type": "application/json"
+        'Content-Type': 'application/json',
       },
       body: {
-        message: "Your message here"
-      }
+        message: 'Your message here',
+      },
     },
     example: {
       curl: 'curl -X POST http://localhost:3000/chat -H "Content-Type: application/json" -d "{\\"message\\":\\"Bonjour\\"}"',
@@ -83,41 +85,41 @@ app.get("/chat", (req, res) => {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ message: 'Bonjour' })
-})`
+})`,
     },
-    note: "Open test.html in your browser for an interactive test interface"
+    note: 'Open test.html in your browser for an interactive test interface',
   });
 });
 
 // Chat endpoint - POST
-app.post("/chat", async (req, res) => {
+app.post('/chat', async (req, res) => {
   try {
     const { message } = req.body;
 
     if (!message) {
-      return res.status(400).json({ 
-        error: "Message is required" 
+      return res.status(400).json({
+        error: 'Message is required',
       });
     }
 
     if (!process.env.OPENAI_API_KEY) {
-      return res.status(500).json({ 
-        error: "OpenAI API key is not configured" 
+      return res.status(500).json({
+        error: 'OpenAI API key is not configured',
       });
     }
 
     const completion = await client.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: 'gpt-4o-mini',
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: message }
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: message },
       ],
       temperature: 0.7,
-      response_format: { type: "json_object" }
+      response_format: { type: 'json_object' },
     });
 
     const aiResponse = completion.choices[0].message.content;
-    
+
     // Parse the JSON response
     let parsedResponse;
     try {
@@ -126,7 +128,7 @@ app.post("/chat", async (req, res) => {
       // Fallback if JSON parsing fails
       parsedResponse = {
         response: aiResponse,
-        context: "General conversation"
+        context: 'General conversation',
       };
     }
 
@@ -135,86 +137,86 @@ app.post("/chat", async (req, res) => {
       parsedResponse.response = aiResponse;
     }
     if (!parsedResponse.context) {
-      parsedResponse.context = "General conversation";
+      parsedResponse.context = 'General conversation';
     }
 
     // Add token usage information
     parsedResponse.tokens = {
       prompt_tokens: completion.usage.prompt_tokens,
       completion_tokens: completion.usage.completion_tokens,
-      total_tokens: completion.usage.total_tokens
+      total_tokens: completion.usage.total_tokens,
     };
 
     res.json(parsedResponse);
   } catch (error) {
-    logger.error("Error in /chat endpoint:", error);
-    res.status(500).json({ 
-      error: "An error occurred while processing your request",
-      details: error.message 
+    logger.error('Error in /chat endpoint:', error);
+    res.status(500).json({
+      error: 'An error occurred while processing your request',
+      details: error.message,
     });
   }
 });
 
 // Serve chat page
-app.get("/", (req, res) => {
-  res.sendFile(process.cwd() + '/public/index.html');
+app.get('/', (req, res) => {
+  res.sendFile(`${process.cwd()}/public/index.html`);
 });
 
 // Health check endpoint
-app.get("/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
 // Socket.io connection handling
-io.on("connection", (socket) => {
+io.on('connection', (socket) => {
   console.log(`✅ Client connected: ${socket.id}`);
-  
+
   // Initialize conversation history for this socket
   if (!conversationHistory.has(socket.id)) {
     conversationHistory.set(socket.id, []);
   }
 
   // Send conversation history to client on connection
-  socket.emit("history", conversationHistory.get(socket.id));
+  socket.emit('history', conversationHistory.get(socket.id));
 
-  socket.on("message", async (data) => {
+  socket.on('message', async (data) => {
     try {
       const { message } = data;
 
       if (!message) {
-        socket.emit("error", { error: "Message is required" });
+        socket.emit('error', { error: 'Message is required' });
         return;
       }
 
       if (!process.env.OPENAI_API_KEY) {
-        socket.emit("error", { error: "OpenAI API key is not configured" });
+        socket.emit('error', { error: 'OpenAI API key is not configured' });
         return;
       }
 
       // Get conversation history for this socket
       const history = conversationHistory.get(socket.id) || [];
-      
+
       // Add user message to history
-      history.push({ role: "user", content: message });
+      history.push({ role: 'user', content: message });
 
       // Send typing indicator
-      socket.emit("typing", true);
+      socket.emit('typing', true);
 
       // Build messages array with system prompt and full history
       const messages = [
-        { role: "system", content: SYSTEM_PROMPT },
-        ...history
+        { role: 'system', content: SYSTEM_PROMPT },
+        ...history,
       ];
 
       const completion = await client.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: messages,
+        model: 'gpt-4o-mini',
+        messages,
         temperature: 0.7,
-        response_format: { type: "json_object" }
+        response_format: { type: 'json_object' },
       });
 
       const aiResponse = completion.choices[0].message.content;
-      
+
       // Parse the JSON response
       let parsedResponse;
       try {
@@ -222,7 +224,7 @@ io.on("connection", (socket) => {
       } catch (parseError) {
         parsedResponse = {
           response: aiResponse,
-          context: "General conversation"
+          context: 'General conversation',
         };
       }
 
@@ -231,43 +233,43 @@ io.on("connection", (socket) => {
         parsedResponse.response = aiResponse;
       }
       if (!parsedResponse.context) {
-        parsedResponse.context = "General conversation";
+        parsedResponse.context = 'General conversation';
       }
 
       // Add token usage information
       parsedResponse.tokens = {
         prompt_tokens: completion.usage.prompt_tokens,
         completion_tokens: completion.usage.completion_tokens,
-        total_tokens: completion.usage.total_tokens
+        total_tokens: completion.usage.total_tokens,
       };
 
       // Add assistant response to history
-      history.push({ role: "assistant", content: parsedResponse.response });
-      
+      history.push({ role: 'assistant', content: parsedResponse.response });
+
       // Update conversation history
       conversationHistory.set(socket.id, history);
 
       // Stop typing indicator
-      socket.emit("typing", false);
+      socket.emit('typing', false);
 
       // Send response
-      socket.emit("response", parsedResponse);
+      socket.emit('response', parsedResponse);
     } catch (error) {
-      logger.error("Error in socket message handler:", error);
-      socket.emit("typing", false);
-      socket.emit("error", { 
-        error: "An error occurred while processing your request",
-        details: error.message 
+      logger.error('Error in socket message handler:', error);
+      socket.emit('typing', false);
+      socket.emit('error', {
+        error: 'An error occurred while processing your request',
+        details: error.message,
       });
     }
   });
 
-  socket.on("clear_history", () => {
+  socket.on('clear_history', () => {
     conversationHistory.set(socket.id, []);
-    socket.emit("history_cleared");
+    socket.emit('history_cleared');
   });
 
-  socket.on("disconnect", () => {
+  socket.on('disconnect', () => {
     console.log(`❌ Client disconnected: ${socket.id}`);
     // Optionally clear history on disconnect
     // conversationHistory.delete(socket.id);
@@ -278,8 +280,8 @@ io.on("connection", (socket) => {
 httpServer.listen(port, () => {
   console.log(`🚀 Server running on http://localhost:${port}`);
   console.log(`📡 Chat endpoint: http://localhost:${port}/chat`);
-  console.log(`🔌 Socket.io ready for connections`);
-  
+  console.log('🔌 Socket.io ready for connections');
+
   if (!process.env.OPENAI_API_KEY) {
     logger.warn('⚠️  WARNING: OPENAI_API_KEY is not set in .env file');
     logger.warn('   Create a .env file with: OPENAI_API_KEY=your_key_here');
@@ -293,4 +295,3 @@ app.use((err, req, res, next) => {
   logger.error('Unhandled error caught by middleware:', err);
   res.status(500).json({ error: 'Internal server error', details: err.message });
 });
-

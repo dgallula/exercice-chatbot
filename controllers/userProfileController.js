@@ -3,7 +3,7 @@ import {
   createProfile,
   getProfile,
   updateProfile,
-  deleteProfile
+  deleteProfile,
 } from '../services/userProfileService.js';
 import { validateProfile } from '../validation/userProfileValidation.js';
 

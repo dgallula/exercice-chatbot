@@ -9,8 +9,8 @@ const testChat = async () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        message: 'Bonjour, comment ça va?'
-      })
+        message: 'Bonjour, comment ça va?',
+      }),
     });
 
     const data = await response.json();
@@ -36,4 +36,3 @@ console.log('Testing server...\n');
 testHealth().then(() => {
   setTimeout(() => testChat(), 1000);
 });
-
