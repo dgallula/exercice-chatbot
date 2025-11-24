@@ -1,0 +1,14 @@
+{
+  "extends": ["airbnb-base"],
+  "env": {
+    "node": true,
+    "jest": true,
+    "es2021": true
+  },
+  "rules": {
+    "indent": ["error", 2],
+    "semi": ["error", "always"],
+    "no-unused-vars": ["warn"],
+    "no-console": "off"
+  }
+}
